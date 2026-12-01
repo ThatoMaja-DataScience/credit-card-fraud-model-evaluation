@@ -25,6 +25,20 @@ set falls from **R166,250 to R72,400 (−56%)**, even though it raises more fals
 |---|---|
 | ![PR curves](reports/figures/01_precision_recall.png) | ![Cost vs threshold](reports/figures/02_cost_vs_threshold.png) |
 
+### Same evaluation on the real dataset (284,807 transactions, 0.17% fraud)
+
+Run in CI on every push (`python -m fraud_eval --data kaggle`):
+
+| Model | PR-AUC (CV) | ROC-AUC (CV) | Test cost @ 0.5 | Test cost @ cost-optimal |
+|---|---|---|---|---|
+| **Random Forest** | **0.839** | 0.964 | R42,500 (recall 79%) | **R25,800** (recall 88%, t = 0.13) |
+| Gradient Boosting | 0.746 | 0.966 | R31,400 | R28,950 |
+| Logistic Regression | 0.741 | **0.982** | R88,350 | R28,650 |
+
+The same lessons hold on real data. Logistic regression has the **highest ROC-AUC but the lowest PR-AUC**. At 0.5 it
+raises 1,447 false alarms to catch 90 frauds. Tuning the random forest's threshold catches 9 more frauds and cuts
+expected cost by **39%**.
+
 Other takeaways:
 - Logistic regression's ROC-AUC of 0.84 looks respectable, but its PR-AUC of 0.12 reveals that most of its alerts would be
   false alarms. **ROC-AUC flatters models on rare-event problems.**
