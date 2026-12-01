@@ -68,7 +68,15 @@ Both plots are saved as PNG files (`confusion_matrices.png`, `metrics_comparison
 
 ## How to Run
 
-1. **Clone the repository**  
-   ```bash
-   git clone https://github.com/yourusername/credit-card-fraud-detection.git
-   cd credit-card-fraud-detection
+```bash
+git clone https://github.com/ThatoMaja-DataScience/Model-Evaluation.git
+cd Model-Evaluation
+pip install -r requirements.txt
+jupyter notebook credit_card_fraud_model_evaluation.ipynb
+```
+
+The dataset is generated inside the notebook (fixed random seed), so no download is needed.
+
+---
+
+*Author: Thato Maja*
