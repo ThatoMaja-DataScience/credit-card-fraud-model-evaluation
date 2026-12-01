@@ -1,81 +1,84 @@
-# Credit Card Fraud Detection – Model Evaluation
+# 💳 Credit Card Fraud Detection: Model Evaluation on Imbalanced Data
 
-A comprehensive evaluation of two machine learning models for credit card fraud detection using synthetic transaction data. This project focuses on handling imbalanced datasets and comparing model performance using key classification metrics and visualizations.
+![CI](https://github.com/ThatoMaja-DataScience/credit-card-fraud-model-evaluation/actions/workflows/ci.yml/badge.svg)
 
-## Overview
+How should you evaluate a fraud model when only about 1 in 100 transactions is fraud? Not with accuracy, because a model
+that never flags anything scores 99%. This project compares models the way a bank would: **precision-recall AUC**
+for ranking quality, then a **decision threshold chosen by business cost** (missed fraud vs false alarms), validated
+without touching the test set.
 
-Fraud detection is a classic imbalanced classification problem. This notebook:
-- Generates a synthetic dataset with realistic patterns for legitimate and fraudulent transactions.
-- Trains **Logistic Regression** and **Random Forest** classifiers.
-- Evaluates models using accuracy, precision, recall, F1-score, and confusion matrices.
-- Provides clear visual comparisons to help choose the best model for fraud detection.
+## Key results (50,000 transactions, 1.1% fraud, held-out test set of 10,000)
 
-## Dataset
+| Model | PR-AUC (CV) | ROC-AUC (CV) | Cost-optimal threshold |
+|---|---|---|---|
+| **Random Forest** | **0.632** | 0.959 | 0.06 |
+| Gradient Boosting | 0.560 | 0.950 | 0.37 |
+| Logistic Regression | 0.122 | 0.845 | 0.65 |
 
-The synthetic dataset contains 5,000 transactions with a 5% fraud rate (250 fraudulent, 4750 legitimate). Features include:
+**The threshold matters as much as the model.** At scikit-learn's default 0.5, the random forest is precise (84%)
+but catches only **25%** of fraud. At the cost-optimal threshold it catches **76%**, and expected cost on the test
+set falls from **R166,250 to R72,400 (−56%)**, even though it raises more false alarms.
 
-| Feature | Description |
-|---------|-------------|
-| `amount` | Transaction amount (normal distribution, higher mean for fraud) |
-| `hour`   | Hour of day (fraudulent transactions more common late night) |
-| `v1, v2, v3` | Anonymized numerical features with distinct distributions for fraud vs. legitimate |
-| `Class`  | Target: 0 = legitimate, 1 = fraudulent |
+![Confusion matrices](reports/figures/03_confusion_matrices.png)
 
-The data is split into 80% training / 20% testing, stratified to preserve class imbalance.
+| | |
+|---|---|
+| ![PR curves](reports/figures/01_precision_recall.png) | ![Cost vs threshold](reports/figures/02_cost_vs_threshold.png) |
 
-## Models Used
+Other takeaways:
+- Logistic regression's ROC-AUC of 0.84 looks respectable, but its PR-AUC of 0.12 reveals that most of its alerts would be
+  false alarms. **ROC-AUC flatters models on rare-event problems.**
+- Gradient Boosting at the default 0.5 happens to land close to its own cost optimum (test cost R68,900), because its
+  class weighting already pushes probabilities up. Defaults can be lucky, but you only know by measuring.
 
-| Model | Description |
-|-------|-------------|
-| **Logistic Regression** | Linear model with L2 regularization, `max_iter=1000` |
-| **Random Forest** | Ensemble of 100 decision trees, handles non‑linear patterns well |
+## Method
 
-Both models are trained on scaled features (`StandardScaler`).
+1. **Stratified 80/20 split.** The test set is used once, at the end.
+2. **5-fold stratified cross-validation** on the training set gives out-of-fold probabilities for each model.
+3. **Model ranking by PR-AUC** (average precision), with ROC-AUC reported alongside.
+4. **Threshold selection** minimises expected cost on the out-of-fold predictions:
+   `cost = missed_fraud × R2,000 + false_alarm × R50` (illustrative assumptions, configurable).
+5. **Test-set report** at the default 0.5 and at the chosen threshold: precision, recall, F1, confusion matrix and rand cost.
 
-## Evaluation Metrics
+Imbalance is handled with **class weights**, not resampling, so the predicted probabilities stay meaningful.
 
-Because the dataset is imbalanced, we focus on:
+## Data
 
-- **Accuracy** – overall correctness (can be misleading for imbalanced data)
-- **Precision** – how many predicted frauds are actually fraud
-- **Recall** – how many actual frauds are correctly caught
-- **F1‑Score** – harmonic mean of precision and recall
+- **Default: synthetic.** 50,000 deterministic transactions with 10 anonymised features (like PCA components in real
+  card data), `amount` in rand and `hour` of day. Fraud skews to larger amounts and night-time and overlaps with
+  legitimate behaviour, so the problem is realistically hard. No download is needed.
+- **Real data: `--data kaggle`.** The 284,807-transaction European card-holder dataset (ULB Machine Learning Group,
+  0.17% fraud), downloaded from OpenML (id 1597). CI runs this evaluation on every push and uploads the results as an
+  artifact.
 
-## Results
-
-From the notebook output (example run):
-
-| Metric               | Logistic Regression | Random Forest |
-|----------------------|---------------------|---------------|
-| Accuracy             | 0.9930              | 0.9920        |
-| Precision            | 1.0000              | 0.9565        |
-| Recall               | 0.8600              | 0.8800        |
-| F1‑Score             | 0.9247              | 0.9167        |
-
-- **Logistic Regression** achieves perfect precision (no false positives) but slightly lower recall.
-- **Random Forest** has slightly higher recall (catches more fraud) but lower precision.
-
-Both models perform very well due to the distinct patterns engineered into the synthetic data.
-
-## Visualizations
-
-The notebook generates two key visual outputs:
-
-1. **Confusion Matrices** – side‑by‑side heatmaps for both models, showing true vs. predicted labels.
-2. **Metrics Comparison Bar Chart** – a grouped bar chart comparing accuracy, precision, recall, and F1‑score.
-
-Both plots are saved as PNG files (`confusion_matrices.png`, `metrics_comparison.png`).
-
-## How to Run
+## Run it
 
 ```bash
-git clone https://github.com/ThatoMaja-DataScience/Model-Evaluation.git
-cd Model-Evaluation
+git clone https://github.com/ThatoMaja-DataScience/credit-card-fraud-model-evaluation.git
+cd credit-card-fraud-model-evaluation
 pip install -r requirements.txt
-jupyter notebook credit_card_fraud_model_evaluation.ipynb
+
+jupyter notebook credit_card_fraud_model_evaluation.ipynb      # narrated walkthrough
+PYTHONPATH=src python -m fraud_eval                             # synthetic data
+PYTHONPATH=src python -m fraud_eval --data kaggle               # real data
+PYTHONPATH=src python -m fraud_eval --false-alarm 200           # what if false alarms cost more?
+python -m pytest -q
 ```
 
-The dataset is generated inside the notebook (fixed random seed), so no download is needed.
+## Project structure
+
+```
+├── credit_card_fraud_model_evaluation.ipynb   # narrated, executed notebook
+├── src/fraud_eval/
+│   ├── data.py        # synthetic generator + real-data loader
+│   ├── models.py      # class-weighted candidates
+│   ├── evaluate.py    # CV, PR-AUC, cost-optimal threshold, test report
+│   ├── plots.py       # PR curves, cost curve, confusion matrices
+│   └── __main__.py    # CLI
+├── reports/figures/
+├── tests/             # pytest
+└── .github/workflows/ci.yml
+```
 
 ---
 

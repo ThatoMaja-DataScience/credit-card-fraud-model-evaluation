@@ -1,0 +1,38 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Notebook runs top to bottom
+        run: jupyter nbconvert --to notebook --execute credit_card_fraud_model_evaluation.ipynb --output /tmp/executed.ipynb
+
+  real-data:
+    name: Evaluation on the real Kaggle/ULB dataset (OpenML 1597)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: PYTHONPATH=src FRAUD_OUTPUT=/tmp/real python -m fraud_eval --data kaggle | tee real_data_results.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-data-results
+          path: |
+            real_data_results.txt
+            /tmp/real/
