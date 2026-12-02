@@ -1,4 +1,4 @@
-# 💳 Credit Card Fraud Detection: Model Evaluation on Imbalanced Data
+#  Credit Card Fraud Detection: Model Evaluation on Imbalanced Data
 
 ![CI](https://github.com/ThatoMaja-DataScience/credit-card-fraud-model-evaluation/actions/workflows/ci.yml/badge.svg)
 
